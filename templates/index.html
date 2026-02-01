@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="np">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voter List - Rupandehi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Mukta', sans-serif;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-blue-700 text-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <h1 class="text-2xl font-bold">निर्वाचन आयोग - मतदाता नामावली (रुपन्देही)</h1>
+            <div class="flex items-center gap-4">
+                <a href="/analytics/rupandehi-2"
+                    class="bg-blue-600 hover:bg-blue-500 px-3 py-1 rounded text-sm transition font-medium border border-blue-500">
+                    📊 Rupandehi 2 Analytics
+                </a>
+                <div class="text-sm opacity-80">Beta Viewer</div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+
+        <!-- Filters -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+
+                <!-- Search Name -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">नाम खोज्नुहोस्</label>
+                    <input type="text" id="nameFilter" placeholder="नाम टाइप गर्नुहोस्..."
+                        class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border">
+                </div>
+
+                <!-- Local Level -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">गा.पा. / न.पा.</label>
+                    <select id="localLevelFilter"
+                        class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border">
+                        <option value="">सबै छान्नुहोस्</option>
+                        {% for level in local_levels %}
+                        <option value="{{ level['local_level_name'] }}">{{ level['local_level_name'] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Ward -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">वडा नं.</label>
+                    <select id="wardFilter" disabled
+                        class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-2 border bg-gray-50">
+                        <option value="">सबै</option>
+                    </select>
+                </div>
+
+                <!-- Search Button -->
+                <div class="flex items-end">
+                    <button onclick="loadVoters()"
+                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md transition duration-200">
+                        खोज्नुहोस्
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="flex justify-between items-center mb-4">
+            <div class="text-gray-600">
+                जम्मा भेटिएका: <span id="totalCount" class="font-bold text-gray-900">0</span>
+            </div>
+            <div id="loading" class="hidden text-blue-600">
+                लोड हुँदैछ...
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-gray-50 border-b border-gray-200">
+                        <tr>
+                            <th class="px-6 py-4 font-semibold text-gray-700">मतदाता नं</th>
+                            <th class="px-6 py-4 font-semibold text-gray-700">नाम</th>
+                            <th class="px-6 py-4 font-semibold text-gray-700">उमेर/लिङ्ग</th>
+                            <th class="px-6 py-4 font-semibold text-gray-700">पति/पत्नी</th>
+                            <th class="px-6 py-4 font-semibold text-gray-700">पिता/माता</th>
+                            <th class="px-6 py-4 font-semibold text-gray-700">ठेगाना</th>
+                        </tr>
+                    </thead>
+                    <tbody id="voterTable" class="divide-y divide-gray-100">
+                        <!-- Rows injected by JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-between items-center">
+                <button id="prevBtn" onclick="changePage(-1)" disabled
+                    class="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50">
+                    अघिल्लो
+                </button>
+                <span id="pageInfo" class="text-sm text-gray-600">
+                    Page 1 of 1
+                </span>
+                <button id="nextBtn" onclick="changePage(1)" disabled
+                    class="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50">
+                    अर्को
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        let currentPage = 1;
+        let totalPages = 1;
+
+        // Load wards when local level changes
+        document.getElementById('localLevelFilter').addEventListener('change', async function () {
+            const level = this.value;
+            const wardSelect = document.getElementById('wardFilter');
+
+            if (!level) {
+                wardSelect.innerHTML = '<option value="">सबै</option>';
+                wardSelect.disabled = true;
+                return;
+            }
+
+            const res = await fetch(`/api/wards?local_level=${encodeURIComponent(level)}`);
+            const wards = await res.json();
+
+            wardSelect.innerHTML = '<option value="">सबै</option>' +
+                wards.map(w => `<option value="${w}">${w}</option>`).join('');
+            wardSelect.disabled = false;
+        });
+
+        // Load voters
+        async function loadVoters(page = 1) {
+            document.getElementById('loading').classList.remove('hidden');
+            const name = document.getElementById('nameFilter').value;
+            const level = document.getElementById('localLevelFilter').value;
+            const ward = document.getElementById('wardFilter').value;
+
+            const url = `/api/voters?page=${page}&name=${encodeURIComponent(name)}&local_level=${encodeURIComponent(level)}&ward=${encodeURIComponent(ward)}`;
+            const res = await fetch(url);
+            const data = await res.json();
+
+            const tbody = document.getElementById('voterTable');
+            tbody.innerHTML = data.voters.map(v => `
+                <tr class="hover:bg-blue-50 transition-colors">
+                    <td class="px-6 py-4 font-mono text-sm text-gray-500">${v.id}</td>
+                    <td class="px-6 py-4 font-medium text-gray-900 text-lg">${v.name_np}</td>
+                    <td class="px-6 py-4 text-gray-600">${v.age} / ${v.gender}</td>
+                    <td class="px-6 py-4 text-gray-600">${v.spouse_name || '-'}</td>
+                    <td class="px-6 py-4 text-gray-600 text-sm">${v.parent_name}</td>
+                    <td class="px-6 py-4 text-gray-600 text-sm">
+                        <div class="font-medium text-gray-800">${v.local_level_name} - ${v.ward_no}</div>
+                        <div class="text-xs text-gray-500">${v.polling_center_name}</div>
+                    </td>
+                </tr>
+            `).join('');
+
+            // Update stats & pagination
+            document.getElementById('totalCount').innerText = data.total.toLocaleString();
+            document.getElementById('pageInfo').innerText = `Page ${data.current_page} of ${data.pages}`;
+
+            currentPage = data.current_page;
+            totalPages = data.pages;
+
+            document.getElementById('prevBtn').disabled = currentPage <= 1;
+            document.getElementById('nextBtn').disabled = currentPage >= totalPages;
+
+            document.getElementById('loading').classList.add('hidden');
+        }
+
+        function changePage(delta) {
+            const newPage = currentPage + delta;
+            if (newPage >= 1 && newPage <= totalPages) {
+                loadVoters(newPage);
+            }
+        }
+
+        // Initial load
+        loadVoters();
+
+        // Enter key search
+        document.getElementById('nameFilter').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') loadVoters();
+        });
+    </script>
+</body>
+
+</html>

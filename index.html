@@ -1,0 +1,624 @@
+﻿
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="-1" />
+<head>
+	<title>निर्वाचन आयोग मतदाता नामावली </title>
+    <!-- Bootstrap 3.3.6 -->
+    <!-- <link rel="stylesheet" href="lib/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.5.0/css/font-awesome.min.css">
+   
+    <script src="lib/js/bootstrap.min.js"></script>
+    <script src="lib/js/select2.min.js"></script> -->
+<!--    <script type="text/javascript" src="https://www.google.com/recaptcha/api.js?hl="></script>-->
+    <!-- <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css"> -->
+    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+    <script type="text/javascript" src="jquery/jquery-1.7.2.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="css/stylesheet.css" />
+    <script type="text/javascript" src="jquery/cFunc.js"></script>
+
+    
+<script type="text/javascript">
+        $(document).ready(function()
+        {
+            
+            var vdcType;
+            disableForm(true);
+            disableSelect();
+            reloadStylesheets();
+            $('select#state').change(function()
+            {
+                
+                if ($('select#state').val() !== "")
+                {
+                     disableVDC();
+                     disableWard();
+                    disableRegCentre();
+                    var state = $("select#state option:selected").val();
+                    clearError();
+                    $.ajax(
+                            {
+                                type: 'POST',
+                                url: 'index_process.php',
+                                data: {state: state, list_type: "district"},
+                                success: function(data)
+                                {
+                                    if (data.status == "1")
+                                    {
+                                        $("select#district").removeAttr("disabled");
+                                        $("select#district").html(data.result);
+                                    }
+                                    else
+                                    {
+                                        $('#dStatus').html(data.result);
+                                    }
+                                }
+                            });
+                }
+                else
+                {
+                    disableDistrict();
+                }
+            });
+
+            $('select#district').change(function()
+            {
+                if ($('select#district').val() !== "")
+                {
+                    disableWard();
+                    disableRegCentre();
+                    var district = $("select#district option:selected").val();
+                    clearError();
+                    $.ajax(
+                            {
+                                type: 'POST',
+                                url: 'index_process.php',
+                                data: {district: district, list_type: "vdc"},
+                                success: function(data)
+                                {
+                                    if (data.status == "1")
+                                    {
+                                        $("select#vdc_mun").removeAttr("disabled");
+                                        $("select#vdc_mun").html(data.result);
+                                    }
+                                    else
+                                    {
+                                        $('#dStatus').html(data.result);
+                                    }
+                                }
+                            });
+                }
+                else
+                {
+                    disableSelect();
+                }
+            });
+
+            $('select#vdc_mun').change(function()
+            {
+                if ($('select#vdc_mun').val() !== "")
+                {
+                    disableRegCentre();
+                    var vdc = $("select#vdc_mun option:selected").val();
+                    clearError();
+
+                    $.post("index_process.php", {vdc: vdc, list_type: "ward"}, function(data)
+                    {
+                        if (data.status == "1")
+                        {
+                            $("select#ward").removeAttr("disabled");
+                            $("select#ward").html(data.result);
+
+                            vdcType = data.vdc_type;
+                        }
+                        else
+                        {
+                            $('#dStatus').html(data.result);
+                        }
+                    });
+                }
+                else
+                {
+                    disableWard();
+                    disableRegCentre();
+                }
+
+            });
+
+            $('select#ward').change(function()
+            {
+                clearError();
+                if ($('select#ward').val() !== "")
+                {
+                    var vdc = $("select#vdc_mun option:selected").val();
+                    var ward = $("select#ward option:selected").val();
+
+                    $.post("index_process.php", {vdc: vdc, ward: ward, list_type: "reg_centre"}, function(data)
+                    {
+                        if (data.status == "1")
+                        {
+                            $("div#div_reg_centre").show();
+                            $("div#div_reg_centre_1").show();
+                            $("select#reg_centre").removeAttr("disabled");
+                            $("select#reg_centre").html(data.result);
+                        }
+                        else
+                        {
+                            $('#dStatus').html(data.result);
+                        }
+                    });
+                }
+            });
+
+            $('select#reg_centre').change(function()
+            {
+                clearError();
+            });
+            $('#btnSubmit').click(function()
+            {
+                if ($('select#state').val() !== "")
+                {
+                    if ($('select#district').val() !== "")
+                    {
+                        if ($('select#vdc_mun').val() !== "")
+                        {
+                            if ($('select#ward').val() !== "")
+                            {
+                           if (!$('select#reg_centre').is(':disabled'))
+                           {
+                               if ($('select#reg_centre').val() == "")
+                               {
+                                   $('#dStatus').html("मतदान केन्द्र अनिवार्य छ");
+                                   $('select#wreg_centre').focus();
+                                   return false;
+                                   alert("Here");
+                               }
+                           }
+                                $('#frmSubmit').submit();
+                                document.getElementById("btnSubmit").disabled = true;
+
+                            }
+                            else
+                            {
+                                $('#dStatus').html("वडा नं अनिवार्य छ");
+                                $('select#ward').focus();
+                            }
+                        }
+                        else
+                        {
+                            $('#dStatus').html("गा.पा./न.पा अनिवार्य छ");
+                            $('select#vdc_mun').focus();
+                        }
+                    }
+                    else
+                    {
+                        $('#dStatus').html("जिल्ला अनिवार्य छ");
+                        $('select#district').focus();
+                    }
+                }
+                else
+                {
+                    $('#dStatus').html("प्रदेश अनिवार्य छ");
+                    $('select#state').focus();
+                }
+            });
+
+            $('#btnReset').click(function()
+            {
+                $('select#state').val("");
+                disableSelect();
+            });
+
+            $('#btnSubmit_voter').click(function()
+            {
+
+                if ($('input#form_no_voter').val() !== "")
+                {
+                    $.ajax(
+                            {
+                                type: 'POST',
+                                url: 'index_process_form.php',
+                                data: $('#frmSubmit_voter').serialize(),
+                                success: function(data)
+                                {
+                                    if (data.status == "1")
+                                    {
+                                        $('#frmSubmit_voter').append('<input type="hidden" name="hidData" value="' + $('input#form_no_voter').val() + '">');
+                                        $('#frmSubmit_voter').appendTo($('body'));
+                                        $('#frmSubmit_voter').submit();
+                                    }
+                                    else
+                                    {
+                                        $('#dStatus_voter').html(data.result);
+                                    }
+                                }
+                            });
+                }
+                else
+                {
+                    $('#dStatus_voter').html("फाराम नं अनिवार्य छ");
+                    $('select#ward').focus();
+                }
+            });
+
+            $('input#reset_voter').click(function()
+            {
+                $('#form_no_voter').val("");
+            });
+
+            $('#form_no_voter').keyup(function(e)
+            {
+                $('#dStatus').html("");
+                $(this).val(inputNumericOnly($(this).val()));
+            });
+
+            function disableSelect()
+            {
+                disableDistrict();
+                disableRegCentre();
+
+                disableWard();
+                disableVDC();
+            }
+
+            function disableForm(bForm)
+            {
+                if (bForm)
+                {
+                    $('div#div_form_no').hide();
+                    $('div#div_voter_list').show();
+                }
+                else
+                {
+                    $('div#div_form_no').show();
+                    $('div#div_voter_list').hide();
+                }
+            }
+
+            function disableVDC()
+            {
+                $("select#vdc_mun").attr("disabled", "disabled");
+                $("select#vdc_mun").empty();
+            }
+
+            function disableDistrict()
+            {
+                $("select#district").attr("disabled", "disabled");
+                $("select#district").empty();
+				
+            }
+
+            function disableWard()
+            {
+                $("select#ward").attr("disabled", "disabled");
+                $("select#ward").empty();
+            }
+
+            function disableRegCentre()
+            {
+                $("select#reg_centre").attr("disabled", "disabled");
+                $("select#reg_centre").empty();
+            }
+
+            function clearError()
+            {
+                $('#dStatus').html("");
+            }
+
+            $('input#rbCtz').click(function()
+            {
+                clearError();
+                $('input#txtCtz').removeAttr("disabled");
+                $('input#txtDobYear').attr("disabled", "disabled");
+                $('input#txtDobMonth').attr("disabled", "disabled");
+                $('input#txtDobDay').attr("disabled", "disabled");
+            });
+
+            $('input#rbDob').click(function()
+            {
+                clearError();
+                $('input#txtCtz').attr("disabled", "disabled");
+                $('input#txtDobYear').removeAttr("disabled");
+                $('input#txtDobMonth').removeAttr("disabled");
+                $('input#txtDobDay').removeAttr("disabled");
+            });
+
+            $('input#txtDobYear').keyup(function(e)
+            {
+                clearError();
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+
+            $('input#txtDobMonth').keyup(function(e)
+            {
+                clearError();
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+
+            $('input#txtDobDay').keyup(function(e)
+            {
+                clearError();
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+
+            $('input#txtCtz').on('input', function() {
+    clearError();
+    const numMap = {
+        '0': '०', '1': '१', '2': '२', '3': '३', '4': '४',
+        '5': '५', '6': '६', '7': '७', '8': '८', '9': '९'
+    };
+    let val = $(this).val();
+    let converted = val.replace(/[0-9]/g, function(match) {
+        return numMap[match];
+    });
+    $(this).val(converted);
+});
+
+
+
+            $('#btnSubmit_personal').click(function()
+            {
+                if ($('#strFormNo').val() !== "")
+                {
+                    var option = $("input[type='radio'][name='rbOption']:checked").val();
+
+                    if ((option == "1" && ($('#txtDobYear').val() !== "") && $('#txtDobMonth').val() !== "" && $('#txtDobDay').val() !== "") || (option == "2" && ($('#txtCtz').val() !== "")))
+                    {
+                            $('#personal_details').submit();
+                    }
+                    else
+                    {
+                        if (option == 1) {
+                            $('#personal_error').html("जन्म मिति (साल/महिना/गते)  अनिवार्य छ");
+                            $('#rbDob').focus();
+                        } else if (option == 2) {
+                            $('#personal_error').html("नागरिकता प्रमाणपत्र नं: अनिवार्य छ");
+                            $('#txtCtz').focus();
+                        }
+                        //alert($('#rbOption').val());
+
+                    }
+                }
+                else
+                {
+                    $('#personal_error').html("मतदाता नं. अनिवार्य छ");
+                    $('#strFormNo').focus();
+                }
+            });
+
+
+
+        });
+    </script>
+
+    <style> label{ min-width: 65px;
+    font-size: 1.5em; }
+        
+    </style>
+</head>
+<body>
+<style>
+        body {
+            background-image: url('/images/img_bk_vp.jpg');
+            background-repeat: no-repeat;
+            background-size: 100% 100%;
+            
+            /* Other CSS properties */
+        }
+    </style>
+    <div class="mt-3 container-fluid">
+        <div class="accordion" id="accordionExample">
+            <!-- First Accordion Item -->
+            <div class="accordion-item">
+                <h2 class="accordion-header" id="headingOne">
+                    <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
+                        मतदाता नामावली (ठेगाना अनुसार)
+                    </button>
+                </h2>
+                <div id="collapseOne" class="accordion-collapse collapse show" aria-labelledby="headingOne" data-bs-parent="#accordionExample">
+                    <div class="accordion-body">
+                        <div class="row border rounded p-3">
+                            <form id="frmSubmit" method="post" action="view_ward.php">
+                                <label><div id="dStatus" class="text-danger mb-3"></div></labeL>
+                                <div class="row">
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label">प्रदेश: <span class="text-danger">*</span></label>
+                                        <select name="state" id="state" class="form-select" autocomplete="off">
+                                            <option value="" selected>--- प्रदेश छान्नुहोस ---</option>
+                                            <option value="1">कोशी प्रदेश</option>
+                                            <option value="2">मधेश प्रदेश</option>
+                                            <option value="3">बागमती प्रदेश</option>
+                                            <option value="4">गण्डकी प्रदेश</option>
+                                            <option value="5">लुम्बिनी प्रदेश</option>
+                                            <option value="6">कर्णाली प्रदेश</option>
+                                            <option value="7">सुदूरपश्चिम प्रदेश</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label">जिल्ला: <span class="text-danger">*</span></label>
+                                        <select name="district" id="district" class="form-select"></select>
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label">गा.पा./न.पा.: <span class="text-danger">*</span></label>
+                                        <select name="vdc_mun" id="vdc_mun" class="form-select"></select>
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label">वडा नं : <span class="text-danger">*</span></label>
+                                        <select name="ward" id="ward" class="form-select"></select>
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label">मतदान केन्द्र: <span class="text-danger">*</span></label>
+                                        <select name="reg_centre" id="reg_centre" class="form-select">
+                                            <option value="" selected>--- मतदान स्थल छान्नुहोस ---</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4 mb-3" style="padding:20px;" >
+                                        
+                                        <button type="button" id="btnSubmit"  class="btn btn-success">SUBMIT</button>
+                                        <button type="button" id="btnReset"  class="btn btn-danger">RESET</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="row mt-3">
+                            <label><p class="col-md-12 text-danger"><strong>पुनश्च :(*) भन्नाले अनिवार्य भर्नुपर्ने</strong></p></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Second Accordion Item -->
+            <div class="accordion-item">
+                <h2 class="accordion-header" id="headingTwo">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
+                        मतदाताको व्यक्तिगत विवरण 
+                    </button>
+                </h2>
+                <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo" data-bs-parent="#accordionExample">
+                    <div class="accordion-body">
+                        <div class="row border rounded p-3">
+                            <form id="personal_details" method="post" action="personal_details.php">
+                                <label><div id="personal_error" class="text-danger mb-3">(जन्म मिति वा नागरिकता प्रमाणपत्र नं मध्ये एक हाल्नुहोला)</div> </label>
+                                    <div class="form-group col-md-4">
+                                        <label> मतदाता नं.<span class="mandatory">*</span></label><br><br>
+                                        <input type="text" class="form-control" id="strFormNo" name="strFormNo" placeholder="मतदाता नं." value=""> 
+                                    </div>
+                                    <br><br>
+                                    <div class="form-group  col-md-4" style="clear:both;">
+                                        <label><input type="radio" id="rbDob" name="rbOption" value="1" checked="true" />
+												जन्म मिति:	<span class="mandatory">*</span></label><br> <br>
+                                        <div class="row">
+                                     		<div class="col-md-4"><input class="form-control" type="text" id="txtDobYear" name="dobYear" placeholder="साल  (YYYY)" maxlength="4" value=""/></div>
+                                            <div class="col-md-4"><input class="form-control" type="text" id="txtDobMonth" placeholder="महिना (MM)" name="dobMonth" maxlength="2"  value=""/></div>
+                                            <div class="col-md-4"><input class="form-control" type="text" placeholder="गते (DD)" id="txtDobDay" name="dobDay" maxlength="2" value=""/></div>
+                                        </div>                                 
+                                    </div>
+                                    <br><br>
+                                    <div class="form-group col-md-4" style="clear:both;">
+                                        <label> <input type="radio" id="rbCtz" name="rbOption" value="2" /> नागरिकता प्रमाणपत्र नं:	<span class="mandatory">*</span>	</label> <br> <br>
+                                        <input type="text" id="txtCtz" class="form-control" name="ctzNo" placeholder="नागरिकता नं. युनिकोडमा हाल्नुहोला" maxlength="40" disabled="disabled" /> 
+
+                                    </div><br>
+
+                                    <div class="form-group col-md-4" style="clear:both;">
+                                        <br>
+                                    </div>
+                                    <div class="form-group col-md-2" style="clear:both;">
+                                
+                                    <!-- Include reCAPTCHA widget -->
+<div class="g-recaptcha" 
+     data-sitekey="6LffCIEqAAAAAOpHDylUU0JEVLhCg6UGRwujFdbf" 
+     data-callback="recaptchaCallback" 
+     data-expired-callback="recaptchaExpiredCallback"></div>
+<div id="recaptcha-error" class="text-danger mt-2" style="display: none;">Please complete the reCAPTCHA.</div>
+
+                                    <button type="submit" id="btnSubmit_personal" class="btn btn-success" disabled>SUBMIT</button>
+
+                                    </div>
+                            </form>
+                        </div>
+                        <div class="row mt-3">
+                            <label><p class="col-md-12 text-danger "><strong>पुनश्च :(*) भन्नाले अनिवार्य भर्नुपर्ने</strong></p></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+    
+<script>
+   // Callback function when reCAPTCHA is successfully completed
+function recaptchaCallback() {
+    // Enable btnSubmit_personal and hide error message
+    document.getElementById('btnSubmit_personal').disabled = false;
+    document.getElementById('recaptcha-error').style.display = 'none';
+}
+
+// Callback function when reCAPTCHA expires
+function recaptchaExpiredCallback() {
+    // Disable btnSubmit_personal and show error message
+    document.getElementById('btnSubmit_personal').disabled = true;
+    document.getElementById('recaptcha-error').style.display = 'block';
+}
+
+// Form submission handling for btnSubmit_personal
+document.addEventListener('DOMContentLoaded', function () {
+    const submitBtn = document.getElementById('btnSubmit_personal');
+    const formNo = document.getElementById('strFormNo');
+    const optionRadios = document.querySelectorAll("input[name='rbOption']");
+    const errorField = document.getElementById('personal_error');
+    const recaptchaError = document.getElementById('recaptcha-error');
+
+    // Function to toggle submit button state
+    function toggleSubmitButton() {
+        const formNoFilled = formNo.value.trim() !== "";
+        const optionSelected = Array.from(optionRadios).some(radio => radio.checked);
+        const recaptchaChecked = !!document.getElementById('g-recaptcha-response')?.value;
+
+        submitBtn.disabled = !(formNoFilled && optionSelected && recaptchaChecked);
+    }
+
+    // Add event listeners to form fields
+    formNo.addEventListener('input', toggleSubmitButton);
+    optionRadios.forEach(radio => radio.addEventListener('change', toggleSubmitButton));
+
+    // Add listener for reCAPTCHA (Google reCAPTCHA callback)
+    window.recaptchaCallback = function () {
+        toggleSubmitButton();
+        recaptchaError.style.display = 'none'; // Hide error if reCAPTCHA is checked
+    };
+
+    // Initial check on page load
+    toggleSubmitButton();
+
+    // Submit button click event
+    submitBtn.addEventListener('click', function (event) {
+        const recaptchaResponse = document.getElementById('g-recaptcha-response')?.value;
+        const option = document.querySelector("input[name='rbOption']:checked")?.value;
+        const dobYear = document.getElementById('txtDobYear')?.value.trim();
+        const dobMonth = document.getElementById('txtDobMonth')?.value.trim();
+        const dobDay = document.getElementById('txtDobDay')?.value.trim();
+        const citizenship = document.getElementById('txtCtz')?.value.trim();
+
+        // Check reCAPTCHA
+        if (!recaptchaResponse) {
+            event.preventDefault();
+            recaptchaError.style.display = 'block';
+            return;
+        }
+
+        // Validate fields based on the selected option
+        if (option === "1" && (!dobYear || !dobMonth || !dobDay)) {
+            event.preventDefault();
+            errorField.innerHTML = "जन्म मिति (साल/महिना/गते) अनिवार्य छ";
+            document.getElementById('txtDobYear').focus();
+            return;
+        }
+
+        if (option === "2" && !citizenship) {
+            event.preventDefault();
+            errorField.innerHTML = "नागरिकता प्रमाणपत्र नं: अनिवार्य छ";
+            document.getElementById('txtCtz').focus();
+            return;
+        }
+
+        // If all checks pass, submit the form
+        document.getElementById('personal_details').submit();
+    });
+});
+
+
+// No reCAPTCHA validation for btnSubmit
+// document.getElementById('btnSubmit').addEventListener('click', function () {
+//     // Perform actions without requiring reCAPTCHA validation
+//     //alert('btnSubmit clicked! No reCAPTCHA required.');
+// });
+
+</script>
+    
+ <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.2.1/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+</html>

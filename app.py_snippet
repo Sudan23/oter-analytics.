@@ -1,0 +1,83 @@
+
+from utils.ethnicity import get_ethnicity
+
+@app.route('/analytics/advanced')
+def analytics_advanced():
+    conn = get_db_connection()
+    
+    # Target Region: Rupandehi 2
+    where_clause = """
+        (
+            (local_level_name = 'बुटवल उपमहानगरपालिका' AND ward_no BETWEEN 1 AND 13) OR
+            (local_level_name = 'तिलोत्तमा नगरपालिका' AND ward_no BETWEEN 1 AND 6) OR
+            (local_level_name = 'सैनामैना नगरपालिका' AND ward_no BETWEEN 1 AND 4)
+        )
+    """
+    
+    # 1. Fetch all voters name & address for processing
+    # Note: Processing 135k rows in Python for heuristics might be slow on every load.
+    # ideally we should cache this or pre-calculate. For now, let's limit to top 1000 or 
+    # process a sample for the dashboard to be fast, OR just process all if it takes < 2s.
+    
+    # Let's process efficiently.
+    query = f"""
+        SELECT name_np, local_level_name, ward_no, polling_center_name 
+        FROM voters v
+        JOIN locations l ON v.polling_center_id = l.polling_center_id
+        WHERE {where_clause}
+    """
+    voters = conn.execute(query).fetchall()
+    conn.close()
+    
+    # --- Processing Logic ---
+    
+    # A. Ethnicity Breakdown
+    ethnicity_counts = {}
+    
+    # B. Household Clustering
+    # Key: (Ward, Polling Center, Surname) -> Count
+    household_map = {}
+    
+    for row in voters:
+        name = row['name_np']
+        ward = row['ward_no'] # row['ward_no']
+        poll = row['polling_center_name']
+        
+        # Ethnicity
+        eth = get_ethnicity(name)
+        ethnicity_counts[eth] = ethnicity_counts.get(eth, 0) + 1
+        
+        # Household Interaction
+        parts = name.strip().split()
+        if parts:
+            surname = parts[-1]
+            # Simple clustering key: "Ward-Poll-Surname"
+            # This assumes families with same surname in same polling center are related/influential block.
+            key = f"{row['local_level_name']} - Ward {ward} | {poll} | {surname}"
+            household_map[key] = household_map.get(key, 0) + 1
+
+    # Sort Ethnicities
+    sorted_eth = sorted(ethnicity_counts.items(), key=lambda x: x[1], reverse=True)
+    
+    # Top 20 "Influential Households" (Largest blocks of same surname in same poll center)
+    sorted_households = sorted(household_map.items(), key=lambda x: x[1], reverse=True)[:50]
+    
+    # Format households for template
+    influential_families = []
+    for key, count in sorted_households:
+        parts = key.split(' | ')
+        loc = parts[0]
+        poll = parts[1]
+        surname = parts[2]
+        influential_families.append({
+            'location': loc,
+            'polling_center': poll,
+            'surname': surname,
+            'count': count
+        })
+
+    return render_template(
+        'analytics_advanced.html',
+        ethnicity_stats=sorted_eth,
+        influential_families=influential_families
+    )
